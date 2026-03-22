@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Memory Garden</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Nunito', sans-serif; background: #f0fdf4; min-height: 100vh; overflow-x: hidden; }
+  
+  .navbar {
+    background: linear-gradient(135deg, #065f46, #047857, #0f766e);
+    color: white;
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(6,95,70,0.3);
+  }
+  .navbar-title { font-size: 1.5rem; font-weight: 900; display: flex; align-items: center; gap: 8px; letter-spacing: -0.5px; }
+  .navbar-count { font-size: 0.8rem; opacity: 0.75; background: rgba(255,255,255,0.15); padding: 4px 12px; border-radius: 20px; }
+
+  .main { display: flex; gap: 20px; padding: 20px; max-width: 1300px; margin: 0 auto; }
+
+  .form-panel {
+    width: 300px; flex-shrink: 0;
+    background: rgba(255,255,255,0.9);
+    backdrop-filter: blur(12px);
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+    border: 1px solid rgba(134,239,172,0.4);
+    height: fit-content;
+    position: sticky;
+    top: 20px;
+  }
+  .form-title { font-size: 1.2rem; font-weight: 900; color: #1f2937; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+
+  input, textarea, select {
+    border: 2px solid #d1fae5;
+    padding: 12px 14px;
+    width: 100%;
+    border-radius: 14px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #374151;
+    background: white;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    margin-bottom: 12px;
+    display: block;
+  }
+  input:focus, textarea:focus, select:focus { border-color: #10b981; box-shadow: 0 0 0 4px rgba(16,185,129,0.1); }
+  textarea { height: 100px; resize: none; }
+
+  .btn-plant {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
+    padding: 14px;
+    border-radius: 16px;
+    width: 100%;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 900;
+    font-size: 0.95rem;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 4px 16px rgba(16,185,129,0.35);
+    margin-top: 4px;
+  }
+  .btn-plant:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.45); }
+  .btn-plant:active { transform: scale(0.97); }
+  .btn-plant:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .memory-list { margin-top: 20px; padding-top: 20px; border-top: 2px solid #f0fdf4; }
+  .memory-list-title { font-size: 0.7rem; font-weight: 900; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px; }
+  .memory-items { max-height: 220px; overflow-y: auto; }
+  .memory-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 14px;
+    cursor: pointer; transition: background 0.15s;
+    border: none; width: 100%; text-align: left; background: none; font-family: 'Nunito', sans-serif;
+  }
+  .memory-item:hover { background: #f0fdf4; }
+  .memory-item-emoji { font-size: 1.4rem; }
+  .memory-item-name { font-size: 0.85rem; font-weight: 700; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .memory-item-cat { font-size: 0.75rem; color: #10b981; font-weight: 600; }
+
+  .garden-section { flex: 1; min-width: 0; }
+  .garden-heading { font-size: 1.8rem; font-weight: 900; color: #1f2937; margin-bottom: 14px; }
+
+  #garden-mount {
+    width: 100%; height: 580px;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+    border: 3px solid rgba(134,239,172,0.5);
+    position: relative;
+    cursor: grab;
+  }
+  #garden-mount:active { cursor: grabbing; }
+
+  .garden-hint {
+    position: absolute; top: 14px; left: 14px;
+    background: rgba(0,0,0,0.45); color: white;
+    font-size: 0.75rem; padding: 7px 14px;
+    border-radius: 20px; pointer-events: none;
+    font-family: 'Nunito', sans-serif; font-weight: 600;
+    backdrop-filter: blur(6px);
+  }
+  .garden-legend {
+    position: absolute; bottom: 14px; right: 14px;
+    background: rgba(255,255,255,0.92); backdrop-filter: blur(8px);
+    padding: 10px 14px; border-radius: 16px;
+    font-size: 0.75rem; box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    font-family: 'Nunito', sans-serif; font-weight: 600;
+    line-height: 1.8;
+    pointer-events: none;
+  }
+  .tooltip-3d {
+    position: absolute; background: rgba(255,255,255,0.97);
+    padding: 10px 14px; border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    border: 2px solid #d1fae5; pointer-events: none;
+    font-family: 'Nunito', sans-serif; z-index: 30;
+    max-width: 200px; display: none;
+    transform: translateY(-100%);
+  }
+  .tooltip-title { font-size: 0.9rem; font-weight: 900; color: #1f2937; }
+  .tooltip-cat { font-size: 0.75rem; color: #10b981; font-weight: 700; margin-top: 2px; }
+
+  .empty-state {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; color: white;
+    background: rgba(0,0,0,0.15); backdrop-filter: blur(4px); z-index: 10;
+    font-family: 'Nunito', sans-serif;
+    border-radius: 24px;
+  }
+  .empty-icon { font-size: 4rem; animation: bounce 1s infinite; margin-bottom: 12px; }
+  .empty-title { font-size: 1.4rem; font-weight: 900; }
+  .empty-sub { font-size: 0.9rem; opacity: 0.8; margin-top: 6px; }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; z-index: 100; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: white; border-radius: 28px;
+    padding: 36px; max-width: 440px; width: 100%;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.25);
+    transform: translateY(20px); transition: transform 0.2s;
+    font-family: 'Nunito', sans-serif;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+  .modal-emoji { font-size: 3.5rem; margin-right: 14px; }
+  .modal-title { font-size: 1.5rem; font-weight: 900; color: #1f2937; }
+  .modal-badge { display: inline-block; padding: 3px 12px; background: #d1fae5; color: #065f46; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 5px; }
+  .modal-close { font-size: 1.5rem; color: #9ca3af; cursor: pointer; padding: 6px; border-radius: 50%; transition: background 0.15s; border: none; background: none; line-height: 1; }
+  .modal-close:hover { background: #f3f4f6; color: #374151; }
+  .modal-desc { color: #6b7280; line-height: 1.7; font-size: 0.95rem; font-weight: 600; }
+  .modal-footer { padding-top: 16px; border-top: 2px solid #f9fafb; margin-top: 20px; font-size: 0.8rem; color: #9ca3af; font-weight: 600; }
+
+  @media (max-width: 900px) {
+    .main { flex-direction: column; }
+    .form-panel { width: 100%; position: static; }
+    #garden-mount { height: 420px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="navbar-title">🌿 Memory Garden</div>
+  <div class="navbar-count" id="memory-count">0 memories growing</div>
+</div>
+
+<div class="main">
+  <!-- FORM -->
+  <div class="form-panel">
+    <div class="form-title">🌱 Plant a Memory</div>
+    <input type="text" id="input-title" placeholder="Memory title *" />
+    <textarea id="input-desc" placeholder="Describe this precious moment..."></textarea>
+    <select id="input-cat">
+      <option value="">🌿 Choose plant type</option>
+      <option value="Travel">🌴 Travel Adventures</option>
+      <option value="Family">🌳 Family Moments</option>
+      <option value="Achievement">🌸 Achievements</option>
+      <option value="Friends">🌿 Friendships</option>
+      <option value="Self">🌻 Personal Growth</option>
+    </select>
+    <button class="btn-plant" id="btn-add">🌱 Plant This Memory</button>
+    <div class="memory-list" id="memory-list-section" style="display:none">
+      <div class="memory-list-title">Your Memories</div>
+      <div class="memory-items" id="memory-items"></div>
+    </div>
+  </div>
+
+  <!-- 3D GARDEN -->
+  <div class="garden-section">
+    <div class="garden-heading">Your Growing Garden 🌍</div>
+    <div style="position:relative">
+      <div id="garden-mount"></div>
+      <div class="garden-hint">🖱️ Drag to rotate · Scroll to zoom · Click plants</div>
+      <div class="garden-legend">
+        🌴 Travel<br>🌳 Family<br>🌸 Achievement<br>🌿 Friends<br>🌻 Self Growth
+      </div>
+      <div class="tooltip-3d" id="tooltip">
+        <div class="tooltip-title" id="tt-title"></div>
+        <div class="tooltip-cat" id="tt-cat"></div>
+      </div>
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🌱</div>
+        <div class="empty-title">Your garden awaits</div>
+        <div class="empty-sub">Plant your first memory!</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div style="display:flex;align-items:flex-start">
+        <div class="modal-emoji" id="m-emoji"></div>
+        <div>
+          <div class="modal-title" id="m-title"></div>
+          <div class="modal-badge" id="m-cat"></div>
+        </div>
+      </div>
+      <button class="modal-close" id="modal-close">×</button>
+    </div>
+    <div class="modal-desc" id="m-desc"></div>
+    <div class="modal-footer" id="m-date"></div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+let memories = [];
+
+const PLANT_CONFIG = {
+  Travel:      { emoji: "🌴", color: 0x2d8a4e, trunk: 0x8B4513, build: buildPalmTree },
+  Family:      { emoji: "🌳", color: 0x1a6b3a, trunk: 0x6B3A2A, build: buildOakTree },
+  Achievement: { emoji: "🌸", color: 0xff69b4, trunk: 0x8B5E3C, build: buildFlowerTree },
+  Friends:     { emoji: "🌿", color: 0x4caf50, trunk: 0x5D4037, build: buildBushPlant },
+  Self:        { emoji: "🌻", color: 0xFFC107, trunk: 0x388E3C, build: buildSunflower }
+};
+
+// ─── THREE.JS SETUP ──────────────────────────────────────────────────────────
+const mount = document.getElementById('garden-mount');
+let W = mount.clientWidth, H = mount.clientHeight;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x7ec8e3);
+scene.fog = new THREE.Fog(0x87ceeb, 18, 38);
+
+const camera = new THREE.PerspectiveCamera(55, W / H, 0.1, 100);
+const camState = { theta: 0.5, phi: 1.05, radius: 13 };
+updateCamera();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+mount.appendChild(renderer.domElement);
+
+// Lights
+const amb = new THREE.AmbientLight(0xfff5dc, 0.75);
+scene.add(amb);
+const sun = new THREE.DirectionalLight(0xffe8a0, 1.5);
+sun.position.set(10, 18, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = sun.shadow.camera.bottom = -18;
+sun.shadow.camera.right = sun.shadow.camera.top = 18;
+scene.add(sun);
+scene.add(new THREE.DirectionalLight(0xb0e0ff, 0.35)).position.set(-8, 6, -10);
+
+// Ground
+const groundGeo = new THREE.PlaneGeometry(32, 32, 50, 50);
+const pos = groundGeo.attributes.position.array;
+for (let i = 0; i < pos.length; i += 3) pos[i + 2] += (Math.random() - 0.5) * 0.07;
+groundGeo.computeVertexNormals();
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: 0x5aab38 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Path (stones)
+for (let i = -3; i < 3; i++) {
+  const stone = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.28, 0.06, 8),
+    new THREE.MeshLambertMaterial({ color: 0xb0a090 })
+  );
+  stone.position.set(i * 0.7, 0.02, 3.5);
+  stone.rotation.y = Math.random() * Math.PI;
+  scene.add(stone);
+}
+
+// Grass tufts
+for (let i = 0; i < 90; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 2.5 + Math.random() * 10;
+  const gx = Math.cos(a) * r, gz = Math.sin(a) * r;
+  for (let j = 0; j < 3; j++) {
+    const blade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.03, 0.2 + Math.random() * 0.18, 4),
+      new THREE.MeshLambertMaterial({ color: [0x4caf50, 0x388e3c, 0x66bb6a][j % 3] })
+    );
+    blade.position.set(gx + (Math.random()-0.5)*0.3, 0.1, gz + (Math.random()-0.5)*0.3);
+    blade.rotation.z = (Math.random()-0.5)*0.4;
+    scene.add(blade);
+  }
+}
+
+// Rocks
+for (let i = 0; i < 8; i++) {
+  const a = Math.random() * Math.PI * 2, r = 5 + Math.random() * 6;
+  const rock = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.15 + Math.random() * 0.25, 0),
+    new THREE.MeshLambertMaterial({ color: 0x9e9e9e })
+  );
+  rock.position.set(Math.cos(a)*r, 0.05, Math.sin(a)*r);
+  rock.rotation.set(Math.random(), Math.random(), Math.random());
+  rock.receiveShadow = true;
+  scene.add(rock);
+}
+
+// Clouds
+const cloudGroup = new THREE.Group();
+scene.add(cloudGroup);
+for (let i = 0; i < 7; i++) {
+  const cx = (Math.random()-0.5)*28, cz = (Math.random()-0.5)*28, cy = 9 + Math.random()*5;
+  for (let j = 0; j < 6; j++) {
+    const c = new THREE.Mesh(
+      new THREE.SphereGeometry(0.7+Math.random()*0.9,8,6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 })
+    );
+    c.position.set(cx+(Math.random()-0.5)*3, cy+(Math.random()-0.5)*0.6, cz+(Math.random()-0.5)*1.8);
+    cloudGroup.add(c);
+  }
+}
+
+// Sky sphere
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(45, 16, 12),
+  new THREE.MeshBasicMaterial({ color: 0x7ec8e3, side: THREE.BackSide })
+);
+scene.add(sky);
+
+// Sun sphere in sky
+const sunSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(1.2, 12, 10),
+  new THREE.MeshBasicMaterial({ color: 0xffd700 })
+);
+sunSphere.position.set(12, 18, -10);
+scene.add(sunSphere);
+
+// Sun glow
+const glowGeo = new THREE.SphereGeometry(1.8, 12, 10);
+const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe566, transparent: true, opacity: 0.3 });
+const glow = new THREE.Mesh(glowGeo, glowMat);
+sunSphere.add(glow);
+
+// Wooden fence
+const fencePostMat = new THREE.MeshLambertMaterial({ color: 0xd4a96a });
+const fenceRailMat = new THREE.MeshLambertMaterial({ color: 0xc49a5a });
+for (let side = 0; side < 4; side++) {
+  for (let p = -8; p <= 8; p += 1.3) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.1,6), fencePostMat);
+    if (side===0) post.position.set(p, 0.55, -9);
+    else if (side===1) post.position.set(9, 0.55, p);
+    else if (side===2) post.position.set(p, 0.55, 9);
+    else post.position.set(-9, 0.55, p);
+    post.castShadow = true;
+    scene.add(post);
+  }
+  // Rails
+  const railGeo = new THREE.CylinderGeometry(0.04, 0.04, 18, 6);
+  const rail1 = new THREE.Mesh(railGeo, fenceRailMat);
+  const rail2 = new THREE.Mesh(railGeo, fenceRailMat);
+  rail1.rotation.z = Math.PI / 2;
+  rail2.rotation.z = Math.PI / 2;
+  if (side===0||side===2) { rail1.rotation.z = 0; rail2.rotation.z = 0; rail1.rotation.x = Math.PI/2; rail2.rotation.x = Math.PI/2; }
+  const d = side===0?-9: side===1?9: side===2?9: -9;
+  const isZ = side===0||side===2;
+  if (isZ) { rail1.position.set(0,0.55,d); rail2.position.set(0,0.82,d); }
+  else { rail1.position.set(d,0.55,0); rail2.position.set(d,0.82,0); }
+  scene.add(rail1, rail2);
+}
+
+// Dirt spots for plants
+const dirtMat = new THREE.MeshLambertMaterial({ color: 0x8B6914 });
+
+// ─── PLANT BUILDERS ──────────────────────────────────────────────────────────
+function buildPalmTree(x, z, size) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05*size, 0.1*size, 1.5*size, 8),
+    new THREE.MeshLambertMaterial({ color: 0x8B4513 })
+  );
+  trunk.position.y = 0.75*size;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const fc = [0x2d8a4e, 0x3aaf5c, 0x1f6b38, 0x4cae61];
+  for (let i = 0; i < 7; i++) {
+    const a = (i/7)*Math.PI*2;
+    const frond = new THREE.Mesh(
+      new THREE.ConeGeometry(0.13*size, 0.75*size, 6),
+      new THREE.MeshLambertMaterial({ color: fc[i%4] })
+    );
+    frond.position.set(Math.cos(a)*0.32*size, 1.6*size, Math.sin(a)*0.32*size);
+    frond.rotation.z = Math.cos(a)*0.75;
+    frond.rotation.x = Math.sin(a)*0.75;
+    frond.castShadow = true;
+    g.add(frond);
+  }
+  // Coconuts
+  for (let i = 0; i < 3; i++) {
+    const a = (i/3)*Math.PI*2;
+    const nut = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07*size, 6, 5),
+      new THREE.MeshLambertMaterial({ color: 0x8B5E3C })
+    );
+    nut.position.set(Math.cos(a)*0.14*size, 1.4*size, Math.sin(a)*0.14*size);
+    g.add(nut);
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+
+function buildOakTree(x, z, size) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09*size, 0.15*size, 1.1*size, 8),
+    new THREE.MeshLambertMaterial({ color: 0x6B3A2A })
+  );
+  trunk.position.y = 0.55*size;
+  trunk.castShadow = true;
+  g.add(trunk);
+  // Branches
+  for (let i = 0; i < 3; i++) {
+    const a = (i/3)*Math.PI*2;
+    const br = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035*size, 0.06*size, 0.55*size, 6),
+      new THREE.MeshLambertMaterial({ color: 0x6B3A2A })
+    );
+    br.position.set(Math.cos(a)*0.2*size, 0.9*size, Math.sin(a)*0.2*size);
+    br.rotation.z = Math.cos(a)*0.45;
+    br.rotation.x = Math.sin(a)*0.45;
+    g.add(br);
+  }
+  const cc = [0x1a6b3a, 0x2e8b57, 0x145a32, 0x256d45];
+  [{r:0.58,y:1.18},{r:0.48,y:1.52},{r:0.34,y:1.82}].forEach((l,i) => {
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(l.r*size, 10, 8),
+      new THREE.MeshLambertMaterial({ color: cc[i%4] })
+    );
+    m.position.y = l.y*size;
+    m.scale.y = 0.82;
+    m.castShadow = true;
+    g.add(m);
+  });
+  g.position.set(x, 0, z);
+  return g;
+}
+
+function buildFlowerTree(x, z, size) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06*size, 0.1*size, 0.95*size, 8),
+    new THREE.MeshLambertMaterial({ color: 0x8B5E3C })
+  );
+  trunk.position.y = 0.47*size;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const bc = [0xff69b4, 0xff1493, 0xffb6c1, 0xff85c2, 0xf472b6];
+  for (let i = 0; i < 14; i++) {
+    const a = (i/14)*Math.PI*2;
+    const r = (0.18+Math.random()*0.28)*size;
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17*size, 8, 6),
+      new THREE.MeshLambertMaterial({ color: bc[i%5] })
+    );
+    m.position.set(Math.cos(a)*r, (0.9+Math.random()*0.55)*size, Math.sin(a)*r);
+    m.castShadow = true;
+    g.add(m);
+  }
+  const center = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3*size, 10, 8),
+    new THREE.MeshLambertMaterial({ color: 0xff69b4 })
+  );
+  center.position.y = 1.12*size;
+  center.castShadow = true;
+  g.add(center);
+  g.position.set(x, 0, z);
+  return g;
+}
+
+function buildBushPlant(x, z, size) {
+  const g = new THREE.Group();
+  const bc = [0x4caf50, 0x388e3c, 0x66bb6a, 0x2e7d32, 0x43a047];
+  for (let i = 0; i < 10; i++) {
+    const a = (i/10)*Math.PI*2;
+    const r = (0.18+Math.random()*0.22)*size;
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry((0.18+Math.random()*0.16)*size, 8, 6),
+      new THREE.MeshLambertMaterial({ color: bc[i%5] })
+    );
+    m.position.set(Math.cos(a)*r, (0.12+Math.random()*0.22)*size, Math.sin(a)*r);
+    m.castShadow = true;
+    g.add(m);
+  }
+  // Center sphere
+  const c = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3*size, 10, 8),
+    new THREE.MeshLambertMaterial({ color: 0x4caf50 })
+  );
+  c.position.y = 0.27*size;
+  c.castShadow = true;
+  g.add(c);
+  // Small flower dots
+  for (let i = 0; i < 5; i++) {
+    const a = (i/5)*Math.PI*2;
+    const f = new THREE.Mesh(
+      new THREE.SphereGeometry(0.06*size, 5, 4),
+      new THREE.MeshLambertMaterial({ color: 0xffffff })
+    );
+    f.position.set(Math.cos(a)*0.32*size, 0.38*size, Math.sin(a)*0.32*size);
+    g.add(f);
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+
+function buildSunflower(x, z, size) {
+  const g = new THREE.Group();
+  // Stem with slight lean
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04*size, 0.055*size, 1.05*size, 7),
+    new THREE.MeshLambertMaterial({ color: 0x388E3C })
+  );
+  stem.position.y = 0.52*size;
+  stem.rotation.z = 0.06;
+  g.add(stem);
+  // Leaves
+  for (let i = 0; i < 4; i++) {
+    const a = (i/4)*Math.PI*2;
+    const leaf = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12*size, 6, 5),
+      new THREE.MeshLambertMaterial({ color: 0x4CAF50 })
+    );
+    leaf.scale.set(0.4, 0.6, 1.2);
+    leaf.position.set(Math.cos(a)*0.15*size, 0.45*size, Math.sin(a)*0.15*size);
+    leaf.rotation.y = a;
+    g.add(leaf);
+  }
+  // Petals
+  for (let i = 0; i < 14; i++) {
+    const a = (i/14)*Math.PI*2;
+    const p = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11*size, 6, 5),
+      new THREE.MeshLambertMaterial({ color: i%2===0 ? 0xFFC107 : 0xFFB300 })
+    );
+    p.scale.set(0.55, 1.3, 0.38);
+    p.position.set(Math.cos(a)*0.3*size, 1.05*size, Math.sin(a)*0.3*size);
+    g.add(p);
+  }
+  // Center
+  const disc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19*size, 0.19*size, 0.09*size, 12),
+    new THREE.MeshLambertMaterial({ color: 0x4E342E })
+  );
+  disc.position.y = 1.07*size;
+  g.add(disc);
+  // Center bump
+  const cBump = new THREE.Mesh(
+    new THREE.SphereGeometry(0.13*size, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0x3E2723 })
+  );
+  cBump.position.y = 1.12*size;
+  g.add(cBump);
+  g.position.set(x, 0, z);
+  return g;
+}
+
+// ─── PLANT MANAGEMENT ────────────────────────────────────────────────────────
+let plantGroups = [];
+
+function getGridPos(index) {
+  const cols = 6, spacing = 2.3;
+  const col = index % cols, row = Math.floor(index / cols);
+  const ox = ((cols-1)/2)*spacing;
+  const s = (index*9301+49297)%233280;
+  const jx = (s/233280-0.5)*0.4;
+  const jz = ((s*7+1)%233280/233280-0.5)*0.4;
+  return { x: col*spacing - ox + jx, z: row*spacing - 1.5 + jz };
+}
+
+function getSize(createdAt) {
+  const d = (Date.now()-new Date(createdAt||Date.now()))/(86400000);
+  return 0.72 + Math.min(0.55, d/60*0.55);
+}
+
+function rebuildPlants() {
+  // Remove old
+  plantGroups.forEach(g => scene.remove(g));
+  plantGroups = [];
+
+  memories.forEach((mem, i) => {
+    const { x, z } = getGridPos(i);
+    const cfg = PLANT_CONFIG[mem.category] || PLANT_CONFIG.Self;
+    const size = getSize(mem.createdAt);
+
+    // Dirt
+    const dirt = new THREE.Mesh(
+      new THREE.CircleGeometry(0.55, 12),
+      new THREE.MeshLambertMaterial({ color: 0x8B6914 })
+    );
+    dirt.rotation.x = -Math.PI/2;
+    dirt.position.set(x, 0.01, z);
+    scene.add(dirt);
+
+    const group = cfg.build(x, z, size);
+    group.userData.memory = mem;
+    group.traverse(c => {
+      if (c.isMesh) { c.castShadow = true; c.userData.memory = mem; }
+    });
+    scene.add(group);
+    plantGroups.push(group);
+  });
+
+  updateUI();
+}
+
+// ─── UI UPDATES ──────────────────────────────────────────────────────────────
+const getEmoji = cat => ({ Travel:"🌴",Family:"🌳",Achievement:"🌸",Friends:"🌿",Self:"🌻" }[cat]||"🌱");
+
+function updateUI() {
+  document.getElementById('memory-count').textContent = `${memories.length} memor${memories.length===1?'y':'ies'} growing`;
+  document.getElementById('empty-state').style.display = memories.length ? 'none' : 'flex';
+
+  const listSection = document.getElementById('memory-list-section');
+  const items = document.getElementById('memory-items');
+  listSection.style.display = memories.length ? 'block' : 'none';
+  items.innerHTML = memories.map((m,i) => `
+    <button class="memory-item" onclick="openModal(${i})">
+      <span class="memory-item-emoji">${getEmoji(m.category)}</span>
+      <div>
+        <div class="memory-item-name">${m.title}</div>
+        <div class="memory-item-cat">${m.category}</div>
+      </div>
+    </button>
+  `).join('');
+}
+
+function openModal(index) {
+  const m = memories[index];
+  document.getElementById('m-emoji').textContent = getEmoji(m.category);
+  document.getElementById('m-title').textContent = m.title;
+  document.getElementById('m-cat').textContent = m.category;
+  document.getElementById('m-desc').textContent = m.description;
+  document.getElementById('m-date').textContent = `📅 Planted ${new Date(m.createdAt).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}`;
+  document.getElementById('modal').classList.add('open');
+}
+
+document.getElementById('modal-close').onclick = () => document.getElementById('modal').classList.remove('open');
+document.getElementById('modal').onclick = e => { if (e.target===e.currentTarget) document.getElementById('modal').classList.remove('open'); };
+
+// ─── ADD MEMORY ──────────────────────────────────────────────────────────────
+document.getElementById('btn-add').onclick = () => {
+  const title = document.getElementById('input-title').value.trim();
+  const description = document.getElementById('input-desc').value.trim();
+  const category = document.getElementById('input-cat').value;
+  if (!title || !description || !category) return;
+
+  memories.push({ _id: Date.now().toString(), title, description, category, createdAt: new Date().toISOString() });
+  document.getElementById('input-title').value = '';
+  document.getElementById('input-desc').value = '';
+  document.getElementById('input-cat').value = '';
+  rebuildPlants();
+};
+
+// Live validation for button state
+['input-title','input-desc','input-cat'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    const t = document.getElementById('input-title').value.trim();
+    const d = document.getElementById('input-desc').value.trim();
+    const c = document.getElementById('input-cat').value;
+    document.getElementById('btn-add').disabled = !t||!d||!c;
+  });
+});
+document.getElementById('btn-add').disabled = true;
+
+// ─── RAYCASTING & INTERACTION ────────────────────────────────────────────────
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const tooltip = document.getElementById('tooltip');
+
+let isDragging = false, lastMouse = {x:0, y:0}, mouseMoved = false;
+
+mount.addEventListener('mousedown', e => {
+  isDragging = true; mouseMoved = false;
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mousemove', e => {
+  const rect = mount.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+  if (isDragging) {
+    const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) mouseMoved = true;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    camState.theta -= dx * 0.007;
+    camState.phi = Math.max(0.28, Math.min(1.45, camState.phi + dy * 0.007));
+    updateCamera();
+    return;
+  }
+
+  // Hover raycast
+  mouse.x = (mx / mount.clientWidth) * 2 - 1;
+  mouse.y = -(my / mount.clientHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const meshes = [];
+  plantGroups.forEach(g => g.traverse(c => { if (c.isMesh) meshes.push(c); }));
+  const hits = raycaster.intersectObjects(meshes);
+  if (hits.length && hits[0].object.userData.memory) {
+    const mem = hits[0].object.userData.memory;
+    tooltip.style.display = 'block';
+    tooltip.style.left = (mx + 12) + 'px';
+    tooltip.style.top = (my - 10) + 'px';
+    document.getElementById('tt-title').textContent = mem.title;
+    document.getElementById('tt-cat').textContent = getEmoji(mem.category) + ' ' + mem.category;
+    mount.style.cursor = 'pointer';
+  } else {
+    tooltip.style.display = 'none';
+    mount.style.cursor = isDragging ? 'grabbing' : 'grab';
+  }
+});
+window.addEventListener('mouseup', () => { isDragging = false; mount.style.cursor = 'grab'; });
+mount.addEventListener('click', e => {
+  if (mouseMoved) return;
+  const rect = mount.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / mount.clientWidth) * 2 - 1;
+  mouse.y = -((e.clientY - rect.top) / mount.clientHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const meshes = [];
+  plantGroups.forEach(g => g.traverse(c => { if (c.isMesh) meshes.push(c); }));
+  const hits = raycaster.intersectObjects(meshes);
+  if (hits.length && hits[0].object.userData.memory) {
+    const mem = hits[0].object.userData.memory;
+    const idx = memories.findIndex(m => m._id === mem._id);
+    if (idx >= 0) openModal(idx);
+  }
+});
+mount.addEventListener('wheel', e => {
+  camState.radius = Math.max(5, Math.min(24, camState.radius + e.deltaY * 0.022));
+  updateCamera();
+  e.preventDefault();
+}, { passive: false });
+
+// Touch support
+let lastTouch = null;
+mount.addEventListener('touchstart', e => { lastTouch = e.touches[0]; isDragging = true; });
+mount.addEventListener('touchmove', e => {
+  if (!isDragging || !lastTouch) return;
+  const t = e.touches[0];
+  const dx = t.clientX - lastTouch.clientX, dy = t.clientY - lastTouch.clientY;
+  lastTouch = t;
+  camState.theta -= dx * 0.01;
+  camState.phi = Math.max(0.28, Math.min(1.45, camState.phi + dy * 0.01));
+  updateCamera();
+  e.preventDefault();
+}, { passive: false });
+mount.addEventListener('touchend', () => { isDragging = false; });
+
+function updateCamera() {
+  const { theta, phi, radius } = camState;
+  camera.position.set(
+    radius * Math.sin(phi) * Math.sin(theta),
+    radius * Math.cos(phi),
+    radius * Math.sin(phi) * Math.cos(theta)
+  );
+  camera.lookAt(0, 0.8, 0);
+}
+
+// Resize
+window.addEventListener('resize', () => {
+  W = mount.clientWidth; H = mount.clientHeight;
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  renderer.setSize(W, H);
+});
+
+// ─── ANIMATE ────────────────────────────────────────────────────────────────
+let t = 0;
+(function animate() {
+  requestAnimationFrame(animate);
+  t += 0.008;
+  // Gentle plant sway
+  plantGroups.forEach((g, i) => {
+    g.rotation.z = Math.sin(t * 0.8 + i * 1.4) * 0.016;
+    g.rotation.x = Math.cos(t * 0.6 + i * 1.1) * 0.011;
+  });
+  // Cloud drift
+  cloudGroup.position.x = Math.sin(t * 0.03) * 0.5;
+  renderer.render(scene, camera);
+})();
+
+// ─── SEED DATA ───────────────────────────────────────────────────────────────
+memories = [
+  { _id:"1", title:"Safari in Kenya", category:"Travel", description:"Watched a lion pride at golden hour. Life-changing.", createdAt: new Date(Date.now()-25*86400000).toISOString() },
+  { _id:"2", title:"Dad's 60th Birthday", category:"Family", description:"The whole family together for the first time in years.", createdAt: new Date(Date.now()-40*86400000).toISOString() },
+  { _id:"3", title:"Graduated with Honors", category:"Achievement", description:"Four years of hard work finally paid off.", createdAt: new Date(Date.now()-10*86400000).toISOString() },
+  { _id:"4", title:"Road Trip with Friends", category:"Friends", description:"Three days of laughing, singing, and getting lost.", createdAt: new Date(Date.now()-60*86400000).toISOString() },
+  { _id:"5", title:"Morning Meditation Habit", category:"Self", description:"30 days of waking up early and finding peace.", createdAt: new Date(Date.now()-5*86400000).toISOString() },
+  { _id:"6", title:"Tokyo Cherry Blossoms", category:"Travel", description:"Sat under the sakura trees with green tea in hand.", createdAt: new Date(Date.now()-90*86400000).toISOString() },
+  { _id:"7", title:"Mom's Secret Recipe", category:"Family", description:"Finally learned her legendary pasta sauce.", createdAt: new Date(Date.now()-30*86400000).toISOString() },
+];
+rebuildPlants();
+</script>
+</body>
+</html>
